@@ -1,0 +1,96 @@
+{
+  "InstallDir": "C:\\AirfullServer",
+  "PowerMode": "Shutdown",
+  "OffTime": "01:00",
+  "OnTime": "06:00",
+  "DeadlineTime": "05:00",
+  "RetryMinutes": 15,
+  "WarningSeconds": 300,
+  "IdleMinutes": 10,
+  "CpuSampleSeconds": 60,
+  "CpuActiveSeconds": 5,
+  "DisableFastStartup": true,
+  "LockAfterStartup": false,
+  "AlwaysBusyPatterns": [
+    "media_sort\\.py",
+    "kyungrinara_fetch\\.py",
+    "robocopy",
+    "ffmpeg",
+    "rclone",
+    "HandBrake",
+    "7z\\.exe",
+    "WinRAR",
+    "Premiere",
+    "Resolve\\.exe"
+  ],
+  "BusyIfActivePatterns": [
+    "claude",
+    "codex",
+    "orca",
+    "node\\.exe",
+    "python"
+  ],
+  "DriveRootCandidates": [
+    "공유 드라이브\\에어풀공조 드라이브\\이운재 폴더\\★클로드 통합 폴더",
+    "Shared drives\\에어풀공조 드라이브\\이운재 폴더\\★클로드 통합 폴더"
+  ],
+  "DriveStatusFolder": "서버PC_상태",
+  "StartupApps": [
+    {
+      "Name": "Google Drive",
+      "Process": "GoogleDriveFS",
+      "AutoStart": true,
+      "Required": true,
+      "Paths": [
+        "%ProgramFiles%\\Google\\Drive File Stream\\launch.bat",
+        "%ProgramFiles%\\Google\\Drive File Stream\\*\\GoogleDriveFS.exe"
+      ],
+      "ShortcutName": "Google Drive"
+    },
+    {
+      "Name": "Chrome",
+      "Process": "chrome",
+      "AutoStart": true,
+      "Required": true,
+      "Paths": [
+        "%ProgramFiles%\\Google\\Chrome\\Application\\chrome.exe",
+        "%ProgramFiles(x86)%\\Google\\Chrome\\Application\\chrome.exe",
+        "%LOCALAPPDATA%\\Google\\Chrome\\Application\\chrome.exe"
+      ],
+      "ShortcutName": "Google Chrome"
+    },
+    {
+      "Name": "Claude 데스크톱 앱",
+      "Process": "claude",
+      "PathMatch": "AnthropicClaude|WindowsApps|\\\\Programs\\\\Claude",
+      "AutoStart": true,
+      "Required": true,
+      "Paths": [
+        "%LOCALAPPDATA%\\AnthropicClaude\\claude.exe"
+      ],
+      "ShortcutName": "Claude"
+    },
+    {
+      "Name": "카카오톡 PC",
+      "Process": "KakaoTalk",
+      "AutoStart": true,
+      "Required": false,
+      "Paths": [
+        "%ProgramFiles(x86)%\\Kakao\\KakaoTalk\\KakaoTalk.exe",
+        "%ProgramFiles%\\Kakao\\KakaoTalk\\KakaoTalk.exe"
+      ],
+      "ShortcutName": "카카오톡"
+    },
+    {
+      "Name": "Orca",
+      "Process": "Orca",
+      "AutoStart": false,
+      "Required": false,
+      "Paths": [
+        "%LOCALAPPDATA%\\Programs\\Orca\\Orca.exe",
+        "%LOCALAPPDATA%\\Programs\\orca\\Orca.exe"
+      ],
+      "ShortcutName": "Orca"
+    }
+  ]
+}
