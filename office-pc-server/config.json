@@ -11,7 +11,15 @@
   "CpuActiveSeconds": 5,
   "DisableFastStartup": true,
   "LockAfterStartup": false,
+  "ActiveHours": { "Start": 6, "End": 0 },
+  "ConflictingTaskPatterns": [
+    "^에어풀_전원_"
+  ],
   "AlwaysBusyPatterns": [
+    "task_kakao\\.ps1",
+    "task_kyungri\\.ps1",
+    "task_memo\\.ps1",
+    "task_media\\.ps1",
     "media_sort\\.py",
     "kyungrinara_fetch\\.py",
     "robocopy",
@@ -65,6 +73,7 @@
       "Name": "Claude 데스크톱 앱",
       "Process": "claude",
       "PathMatch": "AnthropicClaude|WindowsApps|\\\\Programs\\\\Claude",
+      "StartAppName": "Claude",
       "AutoStart": true,
       "Required": true,
       "Paths": [

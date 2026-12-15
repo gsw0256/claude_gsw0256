@@ -15,6 +15,7 @@ Write-Host '되돌릴 내용:' -ForegroundColor Cyan
 Write-Host '  - 예약 작업 \AIRFULL\NightPower, \AIRFULL\MorningCheck 삭제'
 Write-Host ("  - 전원 설정을 {0}\backup\settings_before.json 기준으로 복구" -f $installDir)
 Write-Host '  - 바탕화면 바로가기 2개 삭제'
+Write-Host '  - 설치 때 꺼 둔 기존 예약 작업(예: 에어풀_전원_절전_0000)을 다시 켬'
 Write-Host ("  - {0} 폴더(기록)는 남겨 둠" -f $installDir)
 $ans = Read-Host '진행할까요? (Y/N)'
 if ($ans -notmatch '^[Yy]') { Write-Host '취소했습니다.'; Pause-Exit 0 }
@@ -35,9 +36,24 @@ if (Test-Path -LiteralPath $before) {
     }
     $hibNow = Get-AfRegValue 'HKLM:\SYSTEM\CurrentControlSet\Control\Power' 'HibernateEnabled'
     if ($b.HibernateEnabled -eq 0 -and $hibNow -eq 1) { & powercfg.exe /hibernate off }
+    $ux = 'HKLM:\SOFTWARE\Microsoft\WindowsUpdate\UX\Settings'
+    if ($null -ne $b.ActiveHoursStart) { Set-ItemProperty -LiteralPath $ux -Name 'ActiveHoursStart' -Value ([int]$b.ActiveHoursStart) -Type DWord }
+    if ($null -ne $b.ActiveHoursEnd) { Set-ItemProperty -LiteralPath $ux -Name 'ActiveHoursEnd' -Value ([int]$b.ActiveHoursEnd) -Type DWord }
     Write-Host '  전원 설정 복구 완료'
 } else {
     Write-Host '  백업 파일이 없어 전원 설정은 그대로 두었습니다.'
+}
+
+$dtFile = Join-Path $installDir 'backup\disabled_tasks.json'
+if (Test-Path -LiteralPath $dtFile) {
+    $raw = ConvertFrom-Json -InputObject ([System.IO.File]::ReadAllText($dtFile, [System.Text.Encoding]::UTF8))
+    foreach ($x in $raw) {
+        try {
+            Enable-ScheduledTask -TaskPath $x.TaskPath -TaskName $x.TaskName -ErrorAction Stop | Out-Null
+            Write-Host ("  기존 예약 작업 다시 켬: {0}{1}" -f $x.TaskPath, $x.TaskName)
+        } catch { Write-Host ("  기존 예약 작업을 찾지 못함: {0}{1}" -f $x.TaskPath, $x.TaskName) }
+    }
+    Move-Item -LiteralPath $dtFile -Destination (Join-Path $installDir ('backup\disabled_tasks_restored_{0}.json' -f (Get-Date -Format 'yyyyMMdd-HHmmss'))) -Force
 }
 
 $desk = Join-Path $env:PUBLIC 'Desktop'

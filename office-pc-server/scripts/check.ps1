@@ -108,6 +108,8 @@ Try-Run {
 Add-Head ('4. 예약 작업 — 꺼지는 시간({0}~{1})과 겹치는지' -f $cfg.OffTime, $cfg.OnTime)
 $offMin = ConvertTo-AfMinutes $cfg.OffTime
 $onMin = ConvertTo-AfMinutes $cfg.OnTime
+$conflictPatterns = @(Get-AfProp $cfg 'ConflictingTaskPatterns' @())
+$okResults = @('0', '41300', '41301', '41303')
 Try-Run {
     $tasks = @(Get-ScheduledTask | Where-Object { $_.TaskPath -notlike '\Microsoft\*' } | Sort-Object TaskPath, TaskName)
     if ($tasks.Count -eq 0) { Add-Line '  (사용자 예약 작업 없음)' }
@@ -131,7 +133,7 @@ Try-Run {
                 for ($i = 0; $i -lt 7; $i++) { if ($tr.DaysOfWeek -band (1 -shl $i)) { $d += $names[$i] } }
                 $extra = ' ' + ($d -join '')
             }
-            if ($tr.Repetition -and $tr.Repetition.Interval) { $extra += (' / 반복 ' + $tr.Repetition.Interval); $conflict = $true }
+            if ($tr.Repetition -and $tr.Repetition.Interval) { $extra += (' / 반복 ' + $tr.Repetition.Interval) }
             if ($cls -eq 'Idle') { $conflict = $true }
             Add-Line ('      실행 조건: {0} {1}{2}' -f $cls, $when, $extra)
         }
@@ -147,7 +149,16 @@ Try-Run {
             $next = if ($info.NextRunTime) { $info.NextRunTime.ToString('MM-dd HH:mm') } else { '-' }
             Add-Line ('      마지막 실행: {0} (결과 0x{1:X}) / 다음 실행: {2} / 깨우기: {3} / 놓치면 나중에 실행: {4}' -f $last, $info.LastTaskResult, $next, $t.Settings.WakeToRun, $t.Settings.StartWhenAvailable)
         }
-        if ($conflict -and $t.State -ne 'Disabled') { Add-Warn ("{0} — 꺼진 시간대와 겹치거나 계속 반복되는 작업입니다. 시간 조정이 필요한지 확인하세요." -f $t.TaskName) }
+        $isAf = ($t.TaskName -match '에어풀|AIRFULL') -or ($t.TaskPath -match '에어풀|AIRFULL')
+        $n = $t.TaskName
+        $willDisable = ($t.TaskPath -notlike '\AIRFULL\*') -and (@($conflictPatterns | Where-Object { $n -match $_ }).Count -gt 0)
+        $resHex = if ($info) { '{0:X}' -f ([uint32]([long]$info.LastTaskResult -band [long]4294967295)) } else { '0' }
+        if ($isAf -and $info) { Add-Line ('      결과 뜻: ' + (Get-AfTaskResultText $info.LastTaskResult)) }
+        if ($t.State -ne 'Disabled') {
+            if ($willDisable) { Add-Warn ("{0} — 새 일정(01:00 종료·06:00 켜짐)과 겹칩니다. 설치할 때 「사용 안 함」으로 바꿉니다." -f $n) }
+            elseif ($conflict) { Add-Warn ("{0} — 실행 시각이 꺼져 있는 시간({1}~{2})에 있습니다. 시간 조정이 필요한지 확인하세요." -f $n, $cfg.OffTime, $cfg.OnTime) }
+            if ($isAf -and -not $willDisable -and $resHex -notin $okResults) { Add-Warn ("{0} — 마지막 실행 실패: {1} (11번 진단 참고)" -f $n, (Get-AfTaskResultText $info.LastTaskResult)) }
+        }
     }
 }
 
@@ -223,6 +234,119 @@ Try-Run {
     foreach ($v in @(Get-CimInstance Win32_LogicalDisk | Where-Object { $_.DriveType -in 2, 3 })) {
         Add-Line ('  {0} {1,-16} 전체 {2,7:N0} GB / 남음 {3,7:N0} GB' -f $v.DeviceID, $v.VolumeName, ($v.Size / 1GB), ($v.FreeSpace / 1GB))
         if ($v.DeviceID -eq 'C:' -and $v.FreeSpace -lt 30GB) { Add-Warn 'C: 남은 공간이 30GB 미만입니다.' }
+    }
+}
+
+# 11. 기존 에어풀 자동화 진단
+Add-Head '11. 기존 에어풀 자동화 진단 (읽기 전용 — 경로와 최근 오류 줄만 봄)'
+function Read-AfTail([string]$Path, [int]$MaxBytes = 65536) {
+    $fs = [System.IO.File]::Open($Path, 'Open', 'Read', 'ReadWrite')
+    try {
+        $head = New-Object byte[] 2
+        $isUtf16 = ($fs.Read($head, 0, 2) -eq 2) -and $head[0] -eq 0xFF -and $head[1] -eq 0xFE
+        $start = [Math]::Max(0, $fs.Length - $MaxBytes)
+        if ($start % 2 -eq 1) { $start++ }
+        [void]$fs.Seek($start, 'Begin')
+        $buf = New-Object byte[] ([int]($fs.Length - $start))
+        [void]$fs.Read($buf, 0, $buf.Length)
+    } finally { $fs.Close() }
+    if ($isUtf16) { return [System.Text.Encoding]::Unicode.GetString($buf) }
+    $off = 0   # 중간부터 읽어서 잘린 UTF-8 글자 조각은 건너뜀
+    if ($start -gt 0) { while ($off -lt 3 -and $off -lt $buf.Length -and ($buf[$off] -band 0xC0) -eq 0x80) { $off++ } }
+    try { return (New-Object System.Text.UTF8Encoding($false, $true)).GetString($buf, $off, $buf.Length - $off) } catch { return [System.Text.Encoding]::Default.GetString($buf) }
+}
+function Hide-AfPrivate([string]$s) {
+    $s = [regex]::Replace($s, '(01[016789])[-.\s]?\d{3,4}[-.\s]?\d{4}', '$1-****-****')
+    $s = [regex]::Replace($s, '[\w.+-]+@[\w-]+\.[\w.]+', '(메일주소)')
+    return $s
+}
+Try-Run {
+    $skip = '(?i)\\(\.git|\.venv|venv|env|node_modules|__pycache__|site-packages)\\'
+    $afTasks = @(Get-ScheduledTask | Where-Object { $_.TaskPath -notlike '\AIRFULL\*' -and ($_.TaskName -match '에어풀' -or $_.TaskPath -match '에어풀') } | Sort-Object TaskName)
+    $folders = New-Object System.Collections.Generic.List[string]
+    foreach ($t in $afTasks) {
+        foreach ($ac in @($t.Actions)) {
+            $a = [string]$ac.Arguments
+            $f = $null
+            if ($a -match '-File\s+"([^"]+)"') { $f = $Matches[1] } elseif ($a -match '-File\s+(\S+)') { $f = $Matches[1] }
+            if (-not $f) { continue }
+            if (Test-Path -LiteralPath $f) {
+                Add-Line ('  {0} → {1} (있음)' -f $t.TaskName, $f)
+                $dir = Split-Path -Parent $f
+                if (-not $folders.Contains($dir)) { $folders.Add($dir) }
+            } else {
+                Add-Line ('  {0} → {1} (없음!)' -f $t.TaskName, $f)
+                Add-Warn ("{0} — 실행할 스크립트 파일이 없습니다: {1}" -f $t.TaskName, $f)
+            }
+        }
+    }
+    if ($folders.Count -eq 0) { Add-Line '  (에어풀 자동화 스크립트 폴더를 찾지 못함)'; return }
+
+    foreach ($dir in $folders) {
+        Add-Line ''
+        Add-Line ('  [폴더] ' + $dir)
+        foreach ($it in @(Get-ChildItem -LiteralPath $dir -ErrorAction SilentlyContinue | Sort-Object PSIsContainer, Name | Select-Object -First 40)) {
+            if ($it.PSIsContainer) { Add-Line ('    📁 {0}' -f $it.Name) }
+            else { Add-Line ('    {0,-36} {1,8:N0} KB  {2}' -f $it.Name, [math]::Ceiling($it.Length / 1KB), $it.LastWriteTime.ToString('MM-dd HH:mm')) }
+        }
+
+        # (1) 코드·설정 파일 안의 절대 경로 — 없는 드라이브·옛 폴더 이름(★)이면 실패 원인 후보
+        Add-Line ''
+        Add-Line '  [코드 속 경로 점검]'
+        $code = @(Get-ChildItem -LiteralPath $dir -Recurse -Depth 3 -File -Include *.ps1, *.psm1, *.py, *.bat, *.cmd, *.json, *.ini, *.yaml, *.yml, *.toml -ErrorAction SilentlyContinue |
+            Where-Object { $_.FullName -notmatch $skip -and $_.Length -lt 512KB })
+        $anyPath = $false
+        foreach ($cf in $code) {
+            $txt = $null
+            try { $txt = [System.IO.File]::ReadAllText($cf.FullName) } catch { continue }
+            $found = @{}
+            foreach ($m in [regex]::Matches($txt, '(?i)(?<![A-Za-z])([A-Z]):(\\\\|\\|/)[^"''\r\n<>|*?`]{0,200}')) {
+                $raw = $m.Value -replace '\\\\', '\' -replace '/', '\'
+                $raw = ($raw -split '[{$%]')[0].TrimEnd(' ', ',', ')', ']', '+')
+                if ($raw.Length -lt 4 -or $raw -match '^(?i)C:\\(Windows|Program Files)') { continue }
+                $found[$raw] = $true
+            }
+            if ($found.Count -eq 0) { continue }
+            $anyPath = $true
+            $bad = 0; $samples = @()
+            foreach ($pth in ($found.Keys | Sort-Object)) {
+                $drv = $pth.Substring(0, 2)
+                $drvOk = Test-Path -LiteralPath ($drv + '\')
+                $exists = $drvOk -and ((Test-Path -LiteralPath $pth) -or (Test-Path -LiteralPath (Split-Path -Parent $pth)))
+                $old = $pth -match '★'
+                $state = if (-not $drvOk) { "드라이브 $drv 없음" } elseif ($old) { '옛 폴더 이름(★)' } elseif ($exists) { '있음' } else { '없음' }
+                if (-not $drvOk -or $old -or -not $exists) { $bad++ }
+                if ($samples.Count -lt 4 -and ($state -ne '있음' -or $samples.Count -lt 2)) {
+                    $show = if ($pth.Length -gt 110) { $pth.Substring(0, 110) + '…' } else { $pth }
+                    $samples += ('      {0}  → {1}' -f $show, $state)
+                }
+            }
+            Add-Line ('    {0} — 경로 {1}곳, 문제 {2}곳' -f $cf.FullName.Substring($dir.Length).TrimStart('\'), $found.Count, $bad)
+            foreach ($s in $samples) { Add-Line $s }
+            if ($bad -gt 0) { Add-Warn ("{0} — 없는 드라이브·옛 폴더 이름·없는 폴더 경로 {1}곳 (실패 원인 후보)" -f $cf.Name, $bad) }
+        }
+        if (-not $anyPath) { Add-Line '    (절대 경로 없음)' }
+
+        # (2) 최근 14일 로그의 오류 줄 (전화번호·메일은 가림)
+        Add-Line ''
+        Add-Line '  [최근 로그의 오류 줄]'
+        $logs = @(Get-ChildItem -LiteralPath $dir -Recurse -Depth 3 -File -Include *.log, *log*.txt -ErrorAction SilentlyContinue |
+            Where-Object { $_.FullName -notmatch $skip -and $_.LastWriteTime -gt (Get-Date).AddDays(-14) } |
+            Sort-Object LastWriteTime -Descending | Select-Object -First 6)
+        if ($logs.Count -eq 0) { Add-Line '    (최근 14일 로그 파일 없음)' }
+        foreach ($lg in $logs) {
+            $lines = @()
+            try { $lines = @((Read-AfTail $lg.FullName) -split "`r?`n") } catch { Add-Line ('    {0}: 읽기 실패' -f $lg.Name); continue }
+            $err = @($lines | Where-Object { $_ -match '(?i)error|exception|traceback|fail|denied|not found|timeout|오류|실패|에러|찾을 수 없|거부|시간 초과' })
+            Add-Line ('    {0} (마지막 기록 {1}) — 오류 줄 {2}개' -f $lg.FullName.Substring($dir.Length).TrimStart('\'), $lg.LastWriteTime.ToString('MM-dd HH:mm'), $err.Count)
+            foreach ($e in @($err | Select-Object -Last 6)) {
+                $e = Hide-AfPrivate $e.Trim()
+                if ($e.Length -gt 220) { $e = $e.Substring(0, 220) + '…' }
+                Add-Line ('      | ' + $e)
+            }
+            $lastLine = @($lines | Where-Object { $_.Trim() }) | Select-Object -Last 1
+            if ($lastLine) { $ll = Hide-AfPrivate ([string]$lastLine).Trim(); if ($ll.Length -gt 220) { $ll = $ll.Substring(0, 220) + '…' }; Add-Line ('      마지막 줄: ' + $ll) }
+        }
     }
 }
 

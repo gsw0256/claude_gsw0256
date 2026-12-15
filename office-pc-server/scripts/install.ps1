@@ -20,6 +20,17 @@ $user = Get-AfInteractiveUser
 $psExe = Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe'
 $what = if ($mode -eq 'Hibernate') { '최대 절전' } else { '종료' }
 
+# 새 일정과 겹치는 기존 예약 작업 (예: 00:00 절전, 07:00 깨우기) — 끄기만 하고 지우지 않음
+$conflictPatterns = @(Get-AfProp $cfg 'ConflictingTaskPatterns' @())
+$conflicts = @()
+if ($conflictPatterns.Count -gt 0) {
+    $conflicts = @(Get-ScheduledTask -ErrorAction SilentlyContinue | Where-Object {
+        $n = $_.TaskName
+        ($_.State -ne 'Disabled') -and ($_.TaskPath -notlike '\AIRFULL\*') -and (@($conflictPatterns | Where-Object { $n -match $_ }).Count -gt 0)
+    })
+}
+$activeHours = Get-AfProp $cfg 'ActiveHours' $null
+
 Write-Host ''
 Write-Host '================ 에어풀 서버PC 전원 자동화 — 적용 계획 ================' -ForegroundColor Cyan
 Write-Host (" 대상 PC / 사용자 : {0} / {1}" -f $env:COMPUTERNAME, $user)
@@ -34,8 +45,14 @@ Write-Host ("  3. 예약 작업 \AIRFULL\NightPower : 매일 {0} — 작업 중�
 Write-Host ("  4. 예약 작업 \AIRFULL\MorningCheck : 로그인 3분 뒤 + 매일 {0} — 프로그램 확인·실행, 상태 파일 기록{1}" -f $cfg.OnTime, $(if ($mode -eq 'Hibernate') { ' (이 작업이 PC를 깨움)' } else { '' }))
 Write-Host  '  5. 바탕화면(공용)에 「오늘밤 끄지 않기」「서버PC 상태 보기」 바로가기'
 Write-Host ("  6. 바꾸기 전 설정을 {0}\backup 에 저장 → 「9_되돌리기.bat」로 원상 복구" -f $installDir)
+if ($conflicts.Count -gt 0) {
+    Write-Host  '  7. 새 일정과 겹치는 기존 예약 작업을 「사용 안 함」으로 바꿈 (삭제 안 함, 되돌리기 때 다시 켬)'
+    foreach ($c in $conflicts) { Write-Host ("     - {0}{1}" -f $c.TaskPath, $c.TaskName) }
+    Write-Host  '       이유: 00:00 절전이 01:00 야간 점검보다 먼저 PC를 재우고, 07:00 깨우기는 06:00 자동 켜짐으로 대신함'
+}
+if ($activeHours) { Write-Host ("  8. Windows 업데이트 사용 시간 {0}시~{1}시 (켜져 있는 낮 시간에 업데이트 재시작 막기)" -f $activeHours.Start, $activeHours.End) }
 Write-Host ''
-Write-Host ' [하지 않는 것] 재부팅·종료 없음 / BIOS 변경 없음 / 자동 로그인·비밀번호 설정 없음 / 기존 예약 작업 수정 없음'
+Write-Host ' [하지 않는 것] 재부팅·종료 없음 / BIOS 변경 없음 / 자동 로그인·비밀번호 설정 없음 / 7번 외 기존 예약 작업은 그대로'
 Write-Host '======================================================================' -ForegroundColor Cyan
 Write-Host ''
 
@@ -84,6 +101,8 @@ try {
             RtcWakeAC        = $(if ($rw) { $rw.AC } else { $null })
             HiberbootEnabled = Get-AfRegValue 'HKLM:\SYSTEM\CurrentControlSet\Control\Session Manager\Power' 'HiberbootEnabled'
             HibernateEnabled = Get-AfRegValue 'HKLM:\SYSTEM\CurrentControlSet\Control\Power' 'HibernateEnabled'
+            ActiveHoursStart = Get-AfRegValue 'HKLM:\SOFTWARE\Microsoft\WindowsUpdate\UX\Settings' 'ActiveHoursStart'
+            ActiveHoursEnd   = Get-AfRegValue 'HKLM:\SOFTWARE\Microsoft\WindowsUpdate\UX\Settings' 'ActiveHoursEnd'
         }
         [System.IO.File]::WriteAllText($before, ($snap | ConvertTo-Json), $script:AfUtf8NoBom)
         $created.Add("기존 설정 백업: $before")
@@ -101,6 +120,32 @@ try {
     } elseif ($cfg.DisableFastStartup) {
         Set-ItemProperty -LiteralPath 'HKLM:\SYSTEM\CurrentControlSet\Control\Session Manager\Power' -Name 'HiberbootEnabled' -Value 0 -Type DWord
         $created.Add('빠른 시작 끄기')
+    }
+
+    # 3-1) Windows 업데이트 사용 시간
+    if ($activeHours) {
+        $ux = 'HKLM:\SOFTWARE\Microsoft\WindowsUpdate\UX\Settings'
+        if (-not (Test-Path -LiteralPath $ux)) { New-Item -Path $ux -Force | Out-Null }
+        Set-ItemProperty -LiteralPath $ux -Name 'ActiveHoursStart' -Value ([int]$activeHours.Start) -Type DWord
+        Set-ItemProperty -LiteralPath $ux -Name 'ActiveHoursEnd' -Value ([int]$activeHours.End) -Type DWord
+        $created.Add(("Windows 업데이트 사용 시간: {0}시~{1}시" -f $activeHours.Start, $activeHours.End))
+    }
+
+    # 3-2) 겹치는 기존 예약 작업 끄기 (무엇을 껐는지 기록 → 되돌리기 때 다시 켬)
+    if ($conflicts.Count -gt 0) {
+        $dtFile = Join-Path $installDir 'backup\disabled_tasks.json'
+        $list = New-Object System.Collections.Generic.List[object]
+        if (Test-Path -LiteralPath $dtFile) {
+            $raw = ConvertFrom-Json -InputObject ([System.IO.File]::ReadAllText($dtFile, [System.Text.Encoding]::UTF8))
+            foreach ($x in $raw) { $list.Add($x) }
+        }
+        foreach ($c in $conflicts) {
+            Disable-ScheduledTask -TaskPath $c.TaskPath -TaskName $c.TaskName | Out-Null
+            $known = @($list | Where-Object { $_.TaskPath -eq $c.TaskPath -and $_.TaskName -eq $c.TaskName }).Count -gt 0
+            if (-not $known) { $list.Add([pscustomobject]@{ TaskPath = $c.TaskPath; TaskName = $c.TaskName; DisabledAt = (Get-Date -Format 'yyyy-MM-dd HH:mm') }) }
+            $created.Add(("기존 예약 작업 끔(삭제 안 함): {0}{1}" -f $c.TaskPath, $c.TaskName))
+        }
+        [System.IO.File]::WriteAllText($dtFile, (ConvertTo-Json -InputObject @($list.ToArray()) -Depth 3), $script:AfUtf8NoBom)
     }
 
     # 4) 예약 작업
@@ -174,5 +219,6 @@ Write-Host '다음 할 일:' -ForegroundColor Yellow
 if ($mode -eq 'Shutdown' -and -not $enableNight) { Write-Host ("  - BIOS에서 매일 {0} 자동 켜짐 설정 → 이 설치를 다시 실행하고 BIOS 질문에 Y" -f $cfg.OnTime) }
 Write-Host '  - 「3_시험하기(끄지않음).bat」로 판정이 맞는지 확인'
 Write-Host '  - 자동 로그인 설정(Sysinternals Autologon) — 안내서 참고'
+Write-Host '  - 「1_점검하기.bat」을 한 번 더 실행해 결과를 남겨 주세요 (Claude가 드라이브에서 확인)'
 Write-Host '  - 지금 PC는 끄거나 재부팅하지 않았습니다.'
 Pause-Exit 0

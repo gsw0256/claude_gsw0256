@@ -33,7 +33,7 @@ foreach ($app in @($cfg.StartupApps)) {
             $status = '꺼져 있음'
         } else {
             try {
-                Start-Process -FilePath $launcher | Out-Null
+                Start-AfApp $launcher
                 Start-Sleep -Seconds 20
                 if (@(Get-AfAppProcesses $app).Count -gt 0) { $status = '꺼져 있어서 켰음' } else { $status = '켜기 실패' }
             } catch { $status = '켜기 실패: ' + $_.Exception.Message }

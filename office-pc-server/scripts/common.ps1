@@ -309,12 +309,23 @@ function Get-AfAppProcesses {
     return $ps
 }
 
+# 크롬·엣지로 만든 "웹 앱" 바로가기(예: 시작 메뉴\Chrome 앱\Claude.lnk)는 진짜 앱이 아니므로 고르지 않음
+$script:AfWebAppLinkPattern = '(?i)\\(Chrome|Edge|Microsoft Edge)\s*(앱|Apps)\\'
+
 function Find-AfAppLauncher {
     param($App)
     foreach ($p in @(Get-AfProp $App 'Paths' @())) {
         $x = [Environment]::ExpandEnvironmentVariables($p)
         $found = @(Get-Item -Path $x -ErrorAction SilentlyContinue | Sort-Object LastWriteTime -Descending)
         if ($found.Count -gt 0) { return $found[0].FullName }
+    }
+    # 시작 메뉴 앱 목록(스토어 설치 앱 포함). 웹 앱(AppID에 _crx_)은 제외
+    $startName = Get-AfProp $App 'StartAppName' ''
+    if ($startName) {
+        try {
+            $sa = @(Get-StartApps -ErrorAction Stop | Where-Object { $_.Name -eq $startName -and $_.AppID -notmatch '_crx_' })
+            if ($sa.Count -gt 0) { return ('shell:AppsFolder\' + $sa[0].AppID) }
+        } catch { }
     }
     $name = Get-AfProp $App 'ShortcutName' ''
     if ($name) {
@@ -324,10 +335,41 @@ function Find-AfAppLauncher {
         )
         $all = @()
         foreach ($d in $dirs) { if (Test-Path -LiteralPath $d) { $all += @(Get-ChildItem -LiteralPath $d -Filter '*.lnk' -Recurse -ErrorAction SilentlyContinue) } }
+        $all = @($all | Where-Object { $_.FullName -notmatch $script:AfWebAppLinkPattern })
         $exact = @($all | Where-Object { $_.BaseName -eq $name })
         if ($exact.Count -gt 0) { return $exact[0].FullName }
         $like = @($all | Where-Object { $_.BaseName -like "*$name*" })
         if ($like.Count -gt 0) { return $like[0].FullName }
     }
     return $null
+}
+
+function Start-AfApp {
+    param([string]$Launcher)
+    if ($Launcher -like 'shell:*') {
+        Start-Process -FilePath (Join-Path $env:SystemRoot 'explorer.exe') -ArgumentList $Launcher | Out-Null
+    } else {
+        Start-Process -FilePath $Launcher | Out-Null
+    }
+}
+
+# 예약 작업 결과 코드 → 쉬운 말
+function Get-AfTaskResultText {
+    param([long]$Code)
+    # 0x800710E0 같은 큰 값이 음수로 들어와도 같은 16진수로 비교되게 맞춤
+    $hex = '{0:X}' -f ([uint32]($Code -band [long]4294967295))
+    switch ($hex) {
+        '0' { return '성공' }
+        '1' { return '스크립트가 오류로 끝남(코드 1)' }
+        '2' { return '파일·경로를 못 찾았거나 오류(코드 2)' }
+        '41300' { return '대기 중' }
+        '41301' { return '실행 중' }
+        '41303' { return '아직 실행된 적 없음' }
+        '41306' { return '중간에 멈춤' }
+        '40010004' { return '강제로 끝남(종료·재시작 때 잘림)' }
+        '800710E0' { return '실행 거부(조건·권한)' }
+        '80070002' { return '실행 파일 없음' }
+        '8007010B' { return '작업 폴더 없음' }
+        default { return ('기타 코드 0x' + $hex) }
+    }
 }
