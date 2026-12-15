@@ -177,7 +177,7 @@ foreach ($c in @('claude', 'codex', 'git', 'python', 'node')) {
 }
 $dd = Find-AfDriveStatusDir $cfg
 Add-Line ('  구글 드라이브 통합 폴더: {0}' -f $(if ($dd) { Split-Path -Parent $dd } else { '못 찾음' }))
-if (-not $dd) { Add-Warn '구글 드라이브의 「★클로드 통합 폴더」를 찾지 못했습니다. Drive 로그인·폴더 경로를 확인하세요.' }
+if (-not $dd) { Add-Warn '구글 드라이브의 「1.클로드 통합 폴더」를 찾지 못했습니다. Drive 로그인·폴더 경로를 확인하세요.' }
 
 # 7. 자동 로그인
 Add-Head '7. 자동 로그인 (06:00에 켜진 뒤 사람 없이 프로그램이 뜨려면 필요)'

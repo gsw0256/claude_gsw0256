@@ -71,7 +71,7 @@ function Test-AfInWindow {
     return ($m -ge $s -or $m -lt $e)
 }
 
-# 구글 드라이브의 "★클로드 통합 폴더\서버PC_상태" 위치 찾기 (드라이브 문자가 PC마다 다름)
+# 구글 드라이브의 "1.클로드 통합 폴더\서버PC_상태" 위치 찾기 (드라이브 문자가 PC마다 다름)
 function Find-AfDriveStatusDir {
     param($Config, [switch]$Create)
     $folder = Get-AfProp $Config 'DriveStatusFolder' '서버PC_상태'
