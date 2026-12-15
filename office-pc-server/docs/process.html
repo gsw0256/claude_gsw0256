@@ -1,0 +1,236 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>사무실 PC 서버 전환 과정</title>
+<meta name="claude:search" content="사무실 데스크톱을 매일 새벽에 끄고 아침에 켜는 상시 서버로 바꾸는 진행 과정을 카드 도식으로 정리한 페이지입니다. 완료된 준비, 지금 할 설치 단계, 퇴근 전 BIOS 설정, 매일 자동 운영, 나중 과제와 장비 역할을 위에서 아래로 보여 줍니다. 흰 카드와 회색 타일, 선 아이콘, 화살표로 이어진 순서도 형태입니다.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#ffffff,#141414);--ink:light-dark(#1b1b1b,#eeeeee);--mute:light-dark(#707070,#a3a3a3);
+--line:light-dark(#e4e4e4,#2e2e2e);--tile:light-dark(#f4f4f4,#212121);--coral:light-dark(#d4633f,#ef9473);
+--coralbg:light-dark(#fdf1ec,#2c1f1a);--dash:light-dark(#cfcfcf,#3d3d3d)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;background:var(--bg);color:var(--ink)}
+body{font:15px/1.5 "Noto Sans KR","Apple SD Gothic Neo","Malgun Gothic",system-ui,sans-serif;overflow-x:clip}
+main{max-width:600px;margin:0 auto;padding:24px 16px 40px}
+h1{font-size:clamp(20px,4.6vw,24px);line-height:1.25;margin:0 0 4px;font-weight:700}
+.lead{margin:0 0 18px;color:var(--mute);font-size:14px}
+.card{border:1px solid var(--line);border-radius:14px;padding:16px;text-align:center;background:var(--bg)}
+.card.now{border-color:var(--coral);box-shadow:0 0 0 3px var(--coralbg)}
+.card.later{border-style:dashed;border-color:var(--dash)}
+.tag{margin:0 0 2px;font-size:13px;color:var(--mute)}
+.tag.c{color:var(--coral);font-weight:500}
+h2{margin:0;font-size:18px;line-height:1.3;font-weight:700}
+.sub{margin:2px 0 0;font-size:13px;color:var(--mute)}
+.ic{width:22px;height:22px;display:block;margin:0 auto 4px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+.who .ic{width:26px;height:26px}
+.grid{display:grid;gap:8px;margin-top:12px}
+.g2{grid-template-columns:repeat(2,minmax(0,1fr))}
+.g3{grid-template-columns:repeat(3,minmax(0,1fr))}
+.g4{grid-template-columns:repeat(4,minmax(0,1fr))}
+.t{background:var(--tile);border-radius:9px;padding:12px 8px}
+.t b{display:block;font-size:14px;font-weight:700;line-height:1.35}
+.t span{display:block;font-size:13px;color:var(--mute);line-height:1.4;margin-top:2px}
+.t.hot{background:var(--coralbg)}
+.t.hot b{color:var(--coral)}
+.n{display:inline-grid;place-items:center;width:22px;height:22px;border-radius:50%;background:var(--ink);color:var(--bg);font-size:12px;font-weight:700;margin-bottom:6px}
+.mh{margin:14px 0 0;font-size:13px;color:var(--mute);font-weight:500}
+.say{display:inline-block;margin-top:12px;padding:6px 14px;border-radius:999px;background:var(--coral);color:#fff;font-size:14px;font-weight:500}
+.arw{text-align:center;color:var(--mute);font-size:15px;line-height:1;padding:7px 0}
+.pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.pair .card{padding:14px 10px}
+.pair h2{font-size:17px}
+.role{margin:0;font-size:14px;font-weight:500}
+hr{border:0;border-top:1px solid var(--line);margin:22px 0 14px}
+.dev{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.dev figure{margin:0;border:1px solid var(--line);border-radius:12px;padding:10px 6px 10px;text-align:center}
+.dev figure.me{border-color:var(--coral);box-shadow:0 0 0 3px var(--coralbg)}
+.dev svg{width:100%;height:auto;display:block;border-radius:8px;background:var(--tile)}
+.dev figcaption b{display:block;margin-top:8px;font-size:14px}
+.dev figcaption span{display:block;font-size:13px;color:var(--mute)}
+.dev .me figcaption span{color:var(--coral)}
+.foot{margin:14px 0 0;font-size:13px;color:var(--mute);text-align:center}
+@media(max-width:480px){.g4{grid-template-columns:repeat(2,minmax(0,1fr))}.g3.s{grid-template-columns:repeat(2,minmax(0,1fr))}}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+ <symbol id="i-user" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7"/></symbol>
+ <symbol id="i-spark" viewBox="0 0 24 24"><path d="M12 3v4M12 17v4M3 12h4M17 12h4M5.6 5.6l2.8 2.8M15.6 15.6l2.8 2.8M5.6 18.4l2.8-2.8M15.6 8.4l2.8-2.8"/></symbol>
+ <symbol id="i-box" viewBox="0 0 24 24"><path d="M3 7.5 12 3l9 4.5v9L12 21l-9-4.5z"/><path d="M3 7.5 12 12l9-4.5M12 12v9"/></symbol>
+ <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/></symbol>
+ <symbol id="i-check" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="m8 12.2 2.8 2.8L16.2 9.5"/></symbol>
+ <symbol id="i-target" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4.5"/><circle cx="12" cy="12" r="1"/></symbol>
+ <symbol id="i-chip" viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="2"/><path d="M9 3v3M15 3v3M9 18v3M15 18v3M3 9h3M3 15h3M18 9h3M18 15h3"/></symbol>
+ <symbol id="i-power" viewBox="0 0 24 24"><path d="M12 3v8"/><path d="M6.4 6.6a8 8 0 1 0 11.2 0"/></symbol>
+ <symbol id="i-alarm" viewBox="0 0 24 24"><circle cx="12" cy="13" r="7.5"/><path d="M12 9.5V13l2.5 2M4 5l3-2M20 5l-3-2"/></symbol>
+ <symbol id="i-moon" viewBox="0 0 24 24"><path d="M19.5 14.5A8 8 0 0 1 9.5 4.5a8 8 0 1 0 10 10z"/></symbol>
+ <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4"/></symbol>
+ <symbol id="i-list" viewBox="0 0 24 24"><rect x="5" y="3.5" width="14" height="17" rx="2"/><path d="M9 8.5h6M9 12h6M9 15.5h4"/></symbol>
+ <symbol id="i-link" viewBox="0 0 24 24"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/></symbol>
+ <symbol id="i-code" viewBox="0 0 24 24"><path d="m8.5 8-4 4 4 4M15.5 8l4 4-4 4"/></symbol>
+ <symbol id="i-win" viewBox="0 0 24 24"><rect x="3.5" y="3.5" width="7.5" height="7.5" rx="1"/><rect x="13" y="3.5" width="7.5" height="7.5" rx="1"/><rect x="3.5" y="13" width="7.5" height="7.5" rx="1"/><rect x="13" y="13" width="7.5" height="7.5" rx="1"/></symbol>
+ <symbol id="i-screen" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8.5 20h7M12 16v4"/></symbol>
+</svg>
+
+<main>
+<h1>사무실 PC 서버 전환 진행 과정</h1>
+<p class="lead">2026-12-15 기준 · 01:00 꺼짐 · 06:00 켜짐 · 그 외 시간 항상 켜짐</p>
+
+<section class="card who">
+ <svg class="ic"><use href="#i-user"/></svg>
+ <h2>이운재</h2>
+ <p class="sub">최종 승인 · A단계(지금) · B단계(퇴근 전)</p>
+</section>
+<div class="arw">↓</div>
+
+<section class="card">
+ <p class="tag c">Claude · 완료</p>
+ <h2>준비와 점검</h2>
+ <p class="sub">키트 제작 → 사무실 PC 점검 → 점검 결과로 키트 수정</p>
+ <div class="grid g3">
+  <div class="t"><svg class="ic"><use href="#i-box"/></svg><b>키트 제작</b><span>설치 · 시험 · 되돌리기</span></div>
+  <div class="t"><svg class="ic"><use href="#i-search"/></svg><b>PC 점검</b><span>12:32 · MSI 보드</span></div>
+  <div class="t"><svg class="ic"><use href="#i-check"/></svg><b>키트 수정</b><span>충돌 · 오인식 해결</span></div>
+ </div>
+ <p class="mh">점검에서 찾은 것</p>
+ <div class="grid g2">
+  <div class="t"><b>06:00 자동 켜짐 가능</b><span>BIOS RTC 알람 지원</span></div>
+  <div class="t"><b>00:00 절전 작업 충돌</b><span>설치할 때 사용 안 함</span></div>
+  <div class="t hot"><b>기존 자동화 6개 실패</b><span>카톡 · 경리나라 · 사진 정리</span></div>
+  <div class="t"><b>자동 로그인 꺼짐</b><span>A단계에서 설정</span></div>
+ </div>
+</section>
+<div class="arw">↓</div>
+
+<section class="card now">
+ <p class="tag c">지금 · 이운재 · 재부팅 없음 · 약 10분</p>
+ <h2>A단계 설치</h2>
+ <p class="sub">마치면 오늘 밤은 꺼지지 않고 켜진 채로 있음</p>
+ <div class="grid g4">
+  <div class="t"><span class="n">1</span><b>자동 로그인</b><span>Autologon에 비밀번호</span></div>
+  <div class="t"><span class="n">2</span><b>설치하기</b><span>Y · BIOS 질문은 N</span></div>
+  <div class="t"><span class="n">3</span><b>시험하기</b><span>15초 창이 뜨면 정상</span></div>
+  <div class="t"><span class="n">4</span><b>점검 다시</b><span>결과가 드라이브로</span></div>
+ </div>
+ <span class="say">Claude에게 “설치 끝”</span>
+</section>
+<div class="arw">⇅</div>
+
+<div class="pair">
+ <section class="card">
+  <svg class="ic"><use href="#i-spark"/></svg>
+  <h2>Claude</h2>
+  <p class="role">진단실</p>
+  <p class="sub">실패한 자동화 6개 원인 찾기<br>수리안 → 승인 → 적용</p>
+ </section>
+ <section class="card">
+  <svg class="ic"><use href="#i-user"/></svg>
+  <h2>이운재</h2>
+  <p class="role">퇴근 전 B단계</p>
+  <p class="sub">재부팅 1회 · BIOS 설정<br>설치 Y·Y → “BIOS 끝”</p>
+ </section>
+</div>
+<div class="arw">↓</div>
+
+<section class="card">
+ <p class="tag">B단계 상세 · MSI PRO B760M-A</p>
+ <h2>BIOS 4곳</h2>
+ <p class="sub">Del 연타 → F7 → Settings → Advanced → F10 저장</p>
+ <div class="grid g2">
+  <div class="t"><svg class="ic"><use href="#i-chip"/></svg><b>ErP Ready</b><span>Disabled</span></div>
+  <div class="t"><svg class="ic"><use href="#i-power"/></svg><b>AC 전원 복구</b><span>Power On</span></div>
+  <div class="t"><svg class="ic"><use href="#i-alarm"/></svg><b>RTC 알람</b><span>Every Day · 6:00:00</span></div>
+  <div class="t"><svg class="ic"><use href="#i-sun"/></svg><b>Wake Up Event By</b><span>BIOS</span></div>
+ </div>
+</section>
+<div class="arw">↓</div>
+
+<section class="card">
+ <p class="tag">매일 · 자동</p>
+ <h2>서버의 하루</h2>
+ <p class="sub">작업 중이면 끄지 않고 15분마다 다시 확인 · 05:00 넘으면 그날은 안 끔</p>
+ <div class="grid g4">
+  <div class="t"><svg class="ic"><use href="#i-search"/></svg><b>01:00</b><span>야간 점검 · 5분 경고</span></div>
+  <div class="t"><svg class="ic"><use href="#i-moon"/></svg><b>01~06시</b><span>꺼짐</span></div>
+  <div class="t"><svg class="ic"><use href="#i-sun"/></svg><b>06:00</b><span>BIOS가 켬 · 자동 로그인</span></div>
+  <div class="t"><svg class="ic"><use href="#i-list"/></svg><b>06:03</b><span>아침 점검 · 상태 보고</span></div>
+ </div>
+ <p class="mh">낮 시간 · 기존 자동화</p>
+ <div class="grid g3 s">
+  <div class="t"><b>07:00</b><span>카톡 · 경리나라 수집</span></div>
+  <div class="t"><b>08:45</b><span>경리나라 메모</span></div>
+  <div class="t"><b>14:51</b><span>카톡 수집(클라우드)</span></div>
+  <div class="t"><b>18:00</b><span>카톡 수집</span></div>
+  <div class="t"><b>18:30</b><span>사진 정리</span></div>
+  <div class="t"><b>상시</b><span>Orca · 원격 작업</span></div>
+ </div>
+</section>
+<div class="arw">↓</div>
+
+<section class="card">
+ <p class="tag c">다음 날 · Claude</p>
+ <h2>첫날 확인</h2>
+ <p class="sub">06:20 드라이브 「서버PC_상태」 확인 → 꺼짐 · 켜짐 · 아침 점검 결과 보고</p>
+</section>
+<div class="arw">↓</div>
+
+<section class="card later">
+ <p class="tag">나중 과제 · 서버가 안정된 뒤</p>
+ <div class="grid g4">
+  <div class="t"><svg class="ic"><use href="#i-link"/></svg><b>리모트 컨트롤</b><span>C:\에어풀자동화</span></div>
+  <div class="t"><svg class="ic"><use href="#i-code"/></svg><b>Codex 설치</b><span>Orca 교차 검증</span></div>
+  <div class="t"><svg class="ic"><use href="#i-win"/></svg><b>Windows 11</b><span>Win10 지원 종료</span></div>
+  <div class="t"><svg class="ic"><use href="#i-screen"/></svg><b>원격 데스크톱</b><span>Orca 화면 보기</span></div>
+ </div>
+</section>
+
+<hr>
+<div class="dev">
+ <figure>
+  <svg viewBox="0 0 160 110" role="img" aria-label="노트북">
+   <ellipse cx="80" cy="96" rx="62" ry="5" fill="#000" opacity=".08"/>
+   <rect x="34" y="18" width="92" height="62" rx="5" fill="#d9dbe0"/>
+   <rect x="38" y="22" width="84" height="54" rx="2" fill="url(#lg)"/>
+   <path d="M22 84h116l-6 8H28z" fill="#e7e8ec"/>
+   <path d="M22 84h116v2H22z" fill="#c9cbd1"/>
+   <rect x="70" y="84" width="20" height="2" rx="1" fill="#b4b6bd"/>
+   <defs><linearGradient id="lg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#7d8fd8"/><stop offset="1" stop-color="#e0a6c8"/></linearGradient></defs>
+  </svg>
+  <figcaption><b>그램 프로</b><span>메인 작업</span></figcaption>
+ </figure>
+ <figure>
+  <svg viewBox="0 0 160 110" role="img" aria-label="휴대용 SSD">
+   <ellipse cx="80" cy="96" rx="34" ry="5" fill="#000" opacity=".1"/>
+   <rect x="52" y="14" width="56" height="80" rx="10" fill="#2a2b2e"/>
+   <rect x="56" y="18" width="48" height="72" rx="8" fill="#38393d"/>
+   <path d="M60 28h40M60 36h40M60 44h40M60 52h40M60 60h40M60 68h40M60 76h40" stroke="#2f3033" stroke-width="3"/>
+   <rect x="72" y="90" width="16" height="4" rx="2" fill="#18191b"/>
+  </svg>
+  <figcaption><b>T7 Shield 4TB</b><span>보관 · 백업</span></figcaption>
+ </figure>
+ <figure class="me">
+  <svg viewBox="0 0 160 110" role="img" aria-label="데스크톱 PC">
+   <ellipse cx="80" cy="97" rx="64" ry="5" fill="#000" opacity=".1"/>
+   <rect x="16" y="20" width="88" height="56" rx="4" fill="#222428"/>
+   <rect x="20" y="24" width="80" height="48" rx="2" fill="url(#mg)"/>
+   <path d="M54 76h12l3 14H51z" fill="#3a3c41"/>
+   <rect x="42" y="90" width="36" height="4" rx="2" fill="#3a3c41"/>
+   <rect x="112" y="28" width="34" height="66" rx="4" fill="#26282c"/>
+   <rect x="116" y="32" width="26" height="58" rx="2" fill="#303237"/>
+   <circle cx="129" cy="40" r="2.6" fill="#ef9473"/>
+   <path d="M120 50h18M120 55h18M120 60h18" stroke="#3b3d42" stroke-width="2"/>
+   <defs><linearGradient id="mg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#5d6f86"/><stop offset="1" stop-color="#a9b6c6"/></linearGradient></defs>
+  </svg>
+  <figcaption><b>사무실 PC</b><span>서버 · 이번 작업</span></figcaption>
+ </figure>
+</div>
+<p class="foot">구글 드라이브가 메인 저장소 · 상태는 「1.클로드 통합 폴더\서버PC_상태」에 기록</p>
+</main>
+</body>
+</html>
